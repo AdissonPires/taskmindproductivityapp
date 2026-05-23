@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskMind — Agente de Priorização</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1117;
+      --bg2:       #1a1d27;
+      --bg3:       #22263a;
+      --accent:    #7c3aed;
+      --accent2:   #a855f7;
+      --green:     #00ff88;
+      --text:      #e2e8f0;
+      --muted:     #8892a4;
+      --border:    #2d3250;
+      --radius:    12px;
+      --danger:    #ef4444;
+      --warning:   #f59e0b;
+      --success:   #10b981;
+      --info:      #3b82f6;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg2);
+    }
+    .logo { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent2); }
+    .badge-ai {
+      margin-left: auto;
+      font-size: 11px;
+      background: rgba(124,58,237,.18);
+      color: var(--accent2);
+      border: 1px solid rgba(124,58,237,.3);
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    /* ── Layout principal ── */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem;
+      gap: 2rem;
+    }
+
+    /* ── Painel esquerdo ── */
+    .panel-left { display: flex; flex-direction: column; gap: 1.2rem; }
+
+    .panel-title {
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.2rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 200px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      padding: 1rem;
+      resize: vertical;
+      outline: none;
+      line-height: 1.7;
+      transition: border-color .2s;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Tags de exemplo */
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .example-tag {
+      font-size: 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .15s;
+    }
+    .example-tag:hover {
+      border-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    /* Botão principal */
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 14px 24px;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* ── Painel direito ── */
+    .panel-right { display: flex; flex-direction: column; gap: 1.2rem; }
+
+    /* Terminal simulado */
+    .terminal {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      flex: 1;
+    }
+    .terminal-bar {
+      background: var(--bg3);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-r { background: #ff5f57; }
+    .dot-y { background: #febc2e; }
+    .dot-g { background: #28c840; }
+    .terminal-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 6px;
+      font-family: monospace;
+    }
+
+    .terminal-body {
+      padding: 1.2rem;
+      font-family: 'Fira Code', 'Courier New', monospace;
+      font-size: 13px;
+      min-height: 300px;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+
+    /* Estado vazio */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 260px;
+      gap: 12px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 2.5rem; opacity: .4; }
+    .empty-state p { font-size: 13px; }
+
+    /* Loading */
+    .loading-line {
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 12px; height: 12px;
+      border: 2px solid rgba(0,255,136,.3);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Cards de resultado */
+    .result-header {
+      color: var(--green);
+      margin-bottom: 1rem;
+      font-size: 13px;
+    }
+
+    .task-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      border-left: 3px solid transparent;
+      animation: fadeIn .3s ease forwards;
+      opacity: 0;
+    }
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    .task-card.agora   { border-left-color: var(--danger); }
+    .task-card.hoje    { border-left-color: var(--warning); }
+    .task-card.semana  { border-left-color: var(--info); }
+    .task-card.planejar{ border-left-color: var(--muted); }
+    .task-card.eliminar{ border-left-color: #4b5563; opacity: .6; }
+
+    .task-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .task-pos { font-size: 11px; color: var(--muted); }
+    .task-nome { font-size: 14px; font-weight: 500; flex: 1; margin: 0 10px; }
+
+    .tag-quando {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .tag-AGORA    { background: rgba(239,68,68,.15);  color: #f87171; }
+    .tag-HOJE     { background: rgba(245,158,11,.15); color: #fbbf24; }
+    .tag-ESTA-SEMANA { background: rgba(59,130,246,.15); color: #60a5fa; }
+    .tag-PLANEJAR { background: rgba(100,116,139,.15); color: #94a3b8; }
+    .tag-ELIMINAR { background: rgba(75,85,99,.15);   color: #6b7280; }
+
+    .task-badges {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .badge-sm {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg3);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .task-motivo {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* Resumo */
+    .resumo {
+      background: rgba(124,58,237,.1);
+      border: 1px solid rgba(124,58,237,.25);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--accent2);
+      margin-top: 4px;
+    }
+
+    /* Rodapé */
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent2); text-decoration: none; }
+
+    /* Responsivo */
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:1.4rem">🧠</span>
+  <div class="logo">Task<span>Mind</span></div>
+  <span class="badge-ai">⚡ LangChain + Claude API</span>
+</header>
+
+<main>
+
+  <!-- ── Painel esquerdo: input ── -->
+  <div class="panel-left">
+    <p class="panel-title">📋 Suas tarefas</p>
+
+    <textarea
+      id="input-tarefas"
+      placeholder="Digite uma tarefa por linha. Ex:&#10;Estudar LangChain para a entrevista&#10;Responder e-mail da Angélica&#10;Fazer commit no GitHub&#10;Assistir série na Netflix"
+    ></textarea>
+
+    <p class="hint">💡 Clique em um exemplo para preencher automaticamente</p>
+
+    <div class="examples">
+      <span class="example-tag" onclick="preencherExemplo('trabalho')">💼 Rotina de trabalho</span>
+      <span class="example-tag" onclick="preencherExemplo('estudos')">📚 Semana de estudos</span>
+      <span class="example-tag" onclick="preencherExemplo('projeto')">🚀 Lançamento de projeto</span>
+    </div>
+
+    <button class="btn-primary" id="btn-priorizar" onclick="priorizar()">
+      ⚙️ Analisar e priorizar
+    </button>
+
+    <button
+      class="btn-primary"
+      style="background:transparent;border:1px solid var(--border);color:var(--muted);margin-top:-0.5rem"
+      onclick="limpar()">
+      🗑️ Limpar
+    </button>
+  </div>
+
+  <!-- ── Painel direito: terminal ── -->
+  <div class="panel-right">
+    <p class="panel-title">🖥️ Plano de ação</p>
+
+    <div class="terminal">
+      <div class="terminal-bar">
+        <span class="dot dot-r"></span>
+        <span class="dot dot-y"></span>
+        <span class="dot dot-g"></span>
+        <span class="terminal-title">taskmind · agent.py</span>
+      </div>
+      <div class="terminal-body" id="terminal-body">
+        <div class="empty-state">
+          <div class="empty-icon">🧠</div>
+          <p>Adicione suas tarefas e clique em <strong>Analisar</strong></p>
+          <p>O agente vai classificar e priorizar tudo para você.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="resumo-box" style="display:none" class="resumo"></div>
+  </div>
+
+</main>
+
+<footer>
+  Desenvolvido por <a href="https://github.com/AdissonPires" target="_blank">Adisson Pires</a>
+  · Belém, Pará · TaskMind v1.0
+</footer>
+
+<script>
+  const EXEMPLOS = {
+    trabalho: [
+      "Responder e-mail urgente do cliente",
+      "Preparar apresentação para reunião de segunda",
+      "Revisar Pull Request do colega",
+      "Organizar pasta de arquivos do projeto",
+      "Atualizar documentação do sistema",
+      "Participar de daily standup",
+    ],
+    estudos: [
+      "Estudar LangChain para a entrevista",
+      "Fazer commit novo no GitHub",
+      "Preparar pitch de 30 segundos do portfólio",
+      "Ler artigo sobre agentes de IA",
+      "Atualizar README dos projetos",
+      "Assistir série na Netflix",
+    ],
+    projeto: [
+      "Corrigir bug crítico no deploy",
+      "Escrever testes unitários",
+      "Configurar CI/CD no GitHub Actions",
+      "Criar landing page do produto",
+      "Enviar e-mail para beta testers",
+      "Postar no LinkedIn sobre o lançamento",
+    ],
+  };
+
+  function preencherExemplo(tipo) {
+    document.getElementById('input-tarefas').value = EXEMPLOS[tipo].join('\n');
+  }
+
+  function limpar() {
+    document.getElementById('input-tarefas').value = '';
+    document.getElementById('terminal-body').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🧠</div>
+        <p>Adicione suas tarefas e clique em <strong>Analisar</strong></p>
+        <p>O agente vai classificar e priorizar tudo para você.</p>
+      </div>`;
+    document.getElementById('resumo-box').style.display = 'none';
+  }
+
+  function tagClass(quando) {
+    return 'tag-' + quando.replace(' ', '-');
+  }
+
+  function cardClass(quando) {
+    const map = {
+      'AGORA': 'agora',
+      'HOJE': 'hoje',
+      'ESTA SEMANA': 'semana',
+      'PLANEJAR': 'planejar',
+      'ELIMINAR': 'eliminar',
+    };
+    return map[quando] || 'planejar';
+  }
+
+  async function priorizar() {
+    const raw = document.getElementById('input-tarefas').value.trim();
+    if (!raw) return alert('Digite pelo menos uma tarefa!');
+
+    const tarefas = raw.split('\n').map(t => t.trim()).filter(Boolean);
+    const btn = document.getElementById('btn-priorizar');
+    const terminal = document.getElementById('terminal-body');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Analisando...';
+
+    // Animação de loading
+    terminal.innerHTML = `
+      <div class="loading-line"><span class="spinner"></span> Iniciando TaskMind...</div>
+      <br>
+      <div class="loading-line" id="l1" style="opacity:0">⚙️ [Tool: classificar_tarefas] → analisando urgência e impacto...</div>
+      <div class="loading-line" id="l2" style="opacity:0">🎯 [Tool: priorizar_tarefas] → gerando plano de ação...</div>
+    `;
+
+    setTimeout(() => { const el = document.getElementById('l1'); if(el) el.style.opacity=1; }, 600);
+    setTimeout(() => { const el = document.getElementById('l2'); if(el) el.style.opacity=1; }, 1200);
+
+    try {
+      const res = await fetch('/priorizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tarefas }),
+      });
+
+      const data = await res.json();
+
+      if (data.erro) {
+        terminal.innerHTML = `<p style="color:var(--danger)">Erro: ${data.erro}</p>`;
+        return;
+      }
+
+      // Renderiza os cards
+      const criticas = data.itens.filter(i => i.quando === 'AGORA').length;
+
+      let html = `<div class="result-header">✅ Plano gerado — ${data.itens.length} tarefas analisadas</div>`;
+
+      data.itens.forEach((item, idx) => {
+        const delay = idx * 80;
+        html += `
+          <div class="task-card ${cardClass(item.quando)}" style="animation-delay:${delay}ms">
+            <div class="task-top">
+              <span class="task-pos">${item.posicao}º</span>
+              <span class="task-nome">${item.nome}</span>
+              <span class="tag-quando ${tagClass(item.quando)}">${item.quando}</span>
+            </div>
+            <div class="task-badges">
+              <span class="badge-sm">⚡ Urgência: ${item.urgencia}</span>
+              <span class="badge-sm">🎯 Impacto: ${item.impacto}</span>
+            </div>
+            <div class="task-motivo">${item.motivo}</div>
+          </div>`;
+      });
+
+      terminal.innerHTML = html;
+
+      // Resumo
+      const resumo = document.getElementById('resumo-box');
+      resumo.style.display = 'block';
+      resumo.innerHTML = `📌 ${data.itens.length} tarefas analisadas · ${criticas} crítica(s) para executar <strong>agora</strong> · Foque nas 3 primeiras para máxima produtividade.`;
+
+    } catch (err) {
+      terminal.innerHTML = `<p style="color:var(--danger)">❌ Erro ao conectar com o servidor.<br>Verifique se o <strong>server.py</strong> está rodando.</p>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '⚙️ Analisar e priorizar';
+    }
+  }
+</script>
+
+</body>
+</html>
